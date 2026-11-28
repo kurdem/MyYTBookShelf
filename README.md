@@ -16,6 +16,7 @@ docs/                     Grundsetup im Detail, Toolauswahl, Troubleshooting Rev
 |---|---|
 | [docs/grundsetup.md](docs/grundsetup.md) | Pinchflat und ABS im Detail, Mehrbenutzer, iOS |
 | [docs/toolauswahl.md](docs/toolauswahl.md) | Geprüfte Alternativen, Entscheidung für Pinchflat + ABS, Proxmox-Varianten |
+| [docs/reverse-proxy-zoraxy.md](docs/reverse-proxy-zoraxy.md) | Anleitung Zoraxy vor ABS und Pinchflat (ungetestet) |
 | [docs/troubleshooting-reverse-proxy.md](docs/troubleshooting-reverse-proxy.md) | ABS hinter Zoraxy: keine Cover oder Wiedergabe in der iOS-App |
 
 ## Aufbau in der VM
