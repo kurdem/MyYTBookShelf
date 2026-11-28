@@ -1,0 +1,31 @@
+services:
+  pinchflat:
+    image: ghcr.io/kieraneglin/pinchflat:latest
+    container_name: pinchflat
+    user: "${PUID}:${PGID}"
+    environment:
+      - TZ=${TZ}
+      - UMASK=022
+      - BASIC_AUTH_USERNAME=${PINCHFLAT_USER}
+      - BASIC_AUTH_PASSWORD=${PINCHFLAT_PASSWORD}
+      - YT_DLP_WORKER_CONCURRENCY=1
+    ports:
+      - "8945:8945"
+    volumes:
+      - ${APP_ROOT}/pinchflat/config:/config
+      - ${LIBRARY_ROOT}/youtube:/downloads
+    restart: unless-stopped
+
+  audiobookshelf:
+    image: ghcr.io/advplyr/audiobookshelf:latest
+    container_name: audiobookshelf
+    user: "${PUID}:${PGID}"
+    environment:
+      - TZ=${TZ}
+    ports:
+      - "13378:80"
+    volumes:
+      - ${APP_ROOT}/abs/config:/config
+      - ${APP_ROOT}/abs/metadata:/metadata
+      - ${LIBRARY_ROOT}/youtube:/audiobooks/youtube
+    restart: unless-stopped
