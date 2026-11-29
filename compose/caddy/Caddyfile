@@ -1,0 +1,24 @@
+# Reverse Proxy mit manuell installiertem Wildcard-Zertifikat (*.{$DOMAIN}).
+# Zertifikat tauschen: scripts/install-cert.sh <fullchain.pem> <privkey.pem>
+{
+	# kein ACME; Redirect HTTP -> HTTPS bleibt aktiv
+	auto_https disable_certs
+}
+
+(wildcard) {
+	tls /certs/fullchain.pem /certs/privkey.pem
+}
+
+abs.{$DOMAIN} {
+	import wildcard
+	# WebSocket wird von reverse_proxy automatisch durchgereicht
+	reverse_proxy audiobookshelf:80
+}
+
+pinchflat.{$DOMAIN} {
+	import wildcard
+	# nur aus Admin-Netzen (LAN/VPN), sonst 403
+	@extern not remote_ip {$ADMIN_NETS}
+	respond @extern "Forbidden" 403
+	reverse_proxy pinchflat:8945
+}

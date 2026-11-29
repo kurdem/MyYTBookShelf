@@ -26,6 +26,7 @@ Hier steht die Konfiguration in den Web-Oberflächen und warum sie so aussieht.
 | `/srv/audio/app/abs/config` | ABS `/config` | SQLite-DB |
 | `/srv/audio/app/abs/metadata` | ABS `/metadata` | Cover, Logs, Backups |
 | `/srv/audio/library/youtube` | Pinchflat `/downloads` **und** ABS `/audiobooks/youtube` | Hörbücher |
+| `/srv/audio/app/caddy/certs` | Caddy `/certs` (ro) | Wildcard-Zertifikat, siehe [reverse-proxy-caddy.md](reverse-proxy-caddy.md) |
 
 Beide Container laufen als UID/GID 1000 (`user:` in Compose). Pinchflat rät selbst davon ab, den Container als root zu betreiben.
 Ob `user:` bei Pinchflat sauber funktioniert, ist in dessen README nicht dokumentiert *(ungeprüft)*. Falls nicht, entfernst du
@@ -119,7 +120,7 @@ Zu beachten:
 
 ## 7. Audiobookshelf
 
-1. `http://<ip>:13378` öffnen und das Admin-Konto (Root) anlegen.
+1. `https://abs.<DOMAIN>` öffnen und das Admin-Konto (Root) anlegen.
 2. Bibliotheken und Benutzer wie in Abschnitt 6.
 3. Ordner-Watcher aktiv lassen, dann erscheinen neue Downloads automatisch.
 4. Titel nacharbeiten: YouTube-Titel sind oft unsauber („Hörbuch komplett – Autor – Titel“). Mit **Match** (Audible, Google Books usw.)
@@ -132,8 +133,8 @@ Zu beachten:
 - Eine ABS-App installieren, z. B. AudioBooth (kostenlos, In-App-Käufe, Apple-Watch-App), ShelfPlayer (kostenpflichtig, iOS 26+)
   oder Fable Frog (CarPlay, Admin-Funktionen).
 - Server-URL und Zugangsdaten eintragen, Buch öffnen und herunterladen. Der Hörfortschritt wird synchronisiert, sobald der Server wieder erreichbar ist.
-- Zugriff von außen über VPN (z. B. NetBird) oder Reverse Proxy mit WebSocket-Weiterleitung,
-  siehe [troubleshooting-reverse-proxy.md](troubleshooting-reverse-proxy.md).
+- Zugriff über den Caddy im Stack ([reverse-proxy-caddy.md](reverse-proxy-caddy.md)), von außen per VPN (z. B. NetBird) oder Portweiterleitung 443.
+  Probleme mit Cover oder Wiedergabe: [troubleshooting-reverse-proxy.md](troubleshooting-reverse-proxy.md).
 
 ## 9. Erster Test
 
