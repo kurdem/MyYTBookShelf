@@ -27,8 +27,14 @@ if [[ ! -f "$COMPOSE_DIR/.env" ]]; then
   chmod 600 "$COMPOSE_DIR/.env"
   log ".env erzeugt (Pinchflat-Passwort steht in $COMPOSE_DIR/.env)"
 fi
+# neue Variablen aus .env.example in bestehende .env übernehmen (Werte bleiben unangetastet)
+while IFS= read -r line; do
+  [[ "$line" =~ ^([A-Z_][A-Z0-9_]*)= ]] || continue
+  grep -q "^${BASH_REMATCH[1]}=" "$COMPOSE_DIR/.env" || { echo "$line" >> "$COMPOSE_DIR/.env"; log ".env ergänzt: ${BASH_REMATCH[1]}"; }
+done < "$COMPOSE_DIR/.env.example"
 set -a; . "$COMPOSE_DIR/.env"; set +a
-: "${APP_ROOT:?}" "${LIBRARY_ROOT:?}" "${PUID:?}" "${PGID:?}"
+: "${APP_ROOT:?}" "${LIBRARY_ROOT:?}" "${PUID:?}" "${PGID:?}" "${DOMAIN:?}" "${ADMIN_NETS:?}"
+[[ "$DOMAIN" == "example.com" ]] && log "WARNUNG: DOMAIN in $COMPOSE_DIR/.env ist noch example.com"
 
 # --- 2. Docker CE aus dem offiziellen Repo -----------------------------------
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
@@ -45,6 +51,8 @@ if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; t
   apt-get install -y -q docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   systemctl enable --now docker
 fi
+
+command -v openssl >/dev/null || apt-get install -y -q openssl
 
 # --- 3. Daten-Disk formatieren (nur wenn leer) und mounten -------------------
 mkdir -p "$LIBRARY_ROOT"
@@ -92,7 +100,20 @@ while IFS= read -r line; do
   grep -qxF -- "$line" "$base_cfg" || echo "$line" >> "$base_cfg"
 done < "$COMPOSE_DIR/pinchflat/base-config.txt"
 
-chown -R "$PUID:$PGID" "$APP_ROOT" "$LIBRARY_ROOT"
+chown -R "$PUID:$PGID" "$APP_ROOT"/pinchflat "$APP_ROOT"/abs "$LIBRARY_ROOT"
+
+# Caddy: Verzeichnisse (root) und Platzhalter-Zertifikat, bis das echte per install-cert.sh kommt
+cert_dir="$APP_ROOT/caddy/certs"
+mkdir -p "$cert_dir" "$APP_ROOT"/caddy/{data,config}
+chmod 700 "$cert_dir"
+if [[ ! -s "$cert_dir/fullchain.pem" || ! -s "$cert_dir/privkey.pem" ]]; then
+  log "kein Zertifikat in $cert_dir -> selbstsigniertes Platzhalter-Zertifikat für *.$DOMAIN (30 Tage)"
+  openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=*.$DOMAIN" \
+    -addext "subjectAltName=DNS:*.$DOMAIN,DNS:$DOMAIN" \
+    -keyout "$cert_dir/privkey.pem" -out "$cert_dir/fullchain.pem" 2>/dev/null
+  chmod 600 "$cert_dir/privkey.pem"
+  log "WARNUNG: echtes Wildcard-Zertifikat installieren: $REPO_DIR/scripts/install-cert.sh <fullchain.pem> <privkey.pem>"
+fi
 
 # --- 5. Stack starten ---------------------------------------------------------
 docker compose --project-directory "$COMPOSE_DIR" pull -q
@@ -103,7 +124,7 @@ cat > /etc/cron.d/audio-stack-update <<EOF
 17 4 * * 0 root $REPO_DIR/scripts/update.sh >> /var/log/audio-stack-update.log 2>&1
 EOF
 
-ip="$(hostname -I | awk '{print $1}')"
 log "fertig."
-log "  Pinchflat:       http://$ip:8945   (User: $PINCHFLAT_USER, Passwort in $COMPOSE_DIR/.env)"
-log "  Audiobookshelf:  http://$ip:13378"
+log "  Audiobookshelf:  https://abs.$DOMAIN"
+log "  Pinchflat:       https://pinchflat.$DOMAIN   (nur aus ADMIN_NETS; User: $PINCHFLAT_USER, Passwort in $COMPOSE_DIR/.env)"
+log "  Zertifikat:      $(openssl x509 -noout -enddate -in "$cert_dir/fullchain.pem" | cut -d= -f2)"

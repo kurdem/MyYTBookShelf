@@ -1,4 +1,23 @@
 services:
+  caddy:
+    image: caddy:2
+    container_name: caddy
+    environment:
+      - DOMAIN=${DOMAIN}
+      - ADMIN_NETS=${ADMIN_NETS}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${APP_ROOT}/caddy/certs:/certs:ro
+      - ${APP_ROOT}/caddy/data:/data
+      - ${APP_ROOT}/caddy/config:/config
+    depends_on:
+      - audiobookshelf
+      - pinchflat
+    restart: unless-stopped
+
   pinchflat:
     image: ghcr.io/kieraneglin/pinchflat:latest
     container_name: pinchflat
@@ -9,8 +28,9 @@ services:
       - BASIC_AUTH_USERNAME=${PINCHFLAT_USER}
       - BASIC_AUTH_PASSWORD=${PINCHFLAT_PASSWORD}
       - YT_DLP_WORKER_CONCURRENCY=1
-    ports:
-      - "8945:8945"
+    # kein ports: - nur über Caddy erreichbar
+    expose:
+      - "8945"
     volumes:
       - ${APP_ROOT}/pinchflat/config:/config
       - ${LIBRARY_ROOT}/youtube:/downloads
@@ -22,8 +42,9 @@ services:
     user: "${PUID}:${PGID}"
     environment:
       - TZ=${TZ}
-    ports:
-      - "13378:80"
+    # kein ports: - nur über Caddy erreichbar
+    expose:
+      - "80"
     volumes:
       - ${APP_ROOT}/abs/config:/config
       - ${APP_ROOT}/abs/metadata:/metadata
