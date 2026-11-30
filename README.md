@@ -90,7 +90,12 @@ Key nachtragen: Den Public Key deines Rechners auf den PVE-Host kopieren, dann
 `qm set <vmid> --sshkeys /root/admin-keys.pub` und `qm reboot <vmid>`.
 Proxmox leitet die Instance-ID aus der Cloud-Init-Konfiguration ab, deshalb wendet cloud-init die Keys beim nächsten Boot neu an *(ungeprüft)*.
 Dabei läuft auch `bootstrap.sh` erneut, das ist unkritisch, weil es idempotent ist.
-Notzugang über die Konsole: `qm set <vmid> --cipassword '<pw>'`, Neustart, dann `qm terminal <vmid>` oder noVNC.
+Notzugang über die Konsole: `qm set <vmid> --cipassword '<pw>'`, Neustart, dann `qm terminal <vmid>` (Beenden mit `Ctrl+O`) oder noVNC.
+
+### Proxmox-Konsole bleibt schwarz
+VMs, die mit einer älteren Version von `create-vm.sh` angelegt wurden, haben `--vga serial0`. Dort zeigt noVNC nichts, die Ausgabe läuft über die serielle Schnittstelle.
+Abhilfe: `qm terminal <vmid>` bzw. in der GUI *Console → xterm.js*, oder `qm set <vmid> --vga std` und die VM neu starten
+(Stop/Start, ein Reboot im Gast reicht für Hardware-Änderungen nicht).
 
 ## Ersteinrichtung (Kurzfassung, Details in [docs/grundsetup.md](docs/grundsetup.md))
 

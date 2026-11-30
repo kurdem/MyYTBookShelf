@@ -71,7 +71,7 @@ net0="virtio,bridge=${BRIDGE}"
 
 qm create "$VMID" --name "$NAME" --memory "$MEMORY" --cores "$CORES" --cpu host \
   --ostype l26 --machine q35 --scsihw virtio-scsi-single --net0 "$net0" \
-  --agent enabled=1 --serial0 socket --vga serial0 --onboot 1
+  --agent enabled=1 --serial0 socket --vga std --onboot 1
 
 qm set "$VMID" --scsi0 "${STORAGE}:0,import-from=${IMAGE_FILE},discard=on,ssd=1,iothread=1"
 qm resize "$VMID" scsi0 "$SYS_DISK"
