@@ -26,9 +26,10 @@ Client ──443──► caddy ──► audiobookshelf:80   (abs.<DOMAIN>, fü
 
 ## Ersteinrichtung
 
-1. In `compose/.env` `DOMAIN` und `ADMIN_NETS` setzen.
-2. DNS: `abs.<DOMAIN>` und `pinchflat.<DOMAIN>` zeigen auf die VM-IP (intern bzw. per Portweiterleitung 443 von außen).
-3. `sudo /opt/audio-stack/scripts/bootstrap.sh` ausführen. Ohne Zertifikat legt das Skript ein selbstsigniertes Platzhalter-Zertifikat (30 Tage) an, damit Caddy startet.
+1. `DOMAIN` und `ADMIN_NETS` beim Anlegen der VM an `create-vm.sh` übergeben (siehe README, Deployment).
+   Bei bestehender VM stattdessen in `compose/.env` ändern und `bootstrap.sh` erneut ausführen.
+2. DNS: `abs.<DOMAIN>` und `pinchflat.<DOMAIN>` zeigen auf die VM-IP, siehe [netzwerk-ip-dns.md](netzwerk-ip-dns.md).
+3. Ohne Zertifikat legt `bootstrap.sh` ein selbstsigniertes Platzhalter-Zertifikat (30 Tage) an, damit Caddy startet.
 4. Das echte Wildcard-Zertifikat installieren, siehe unten.
 
 ## Zertifikat installieren oder erneuern

@@ -75,7 +75,7 @@ date -u -d "$not_after" +%Y-%m-%dT%H:%M:%SZ > "$cert_dir/notafter.txt"
 
 # --- Caddy neu laden ----------------------------------------------------------
 # --force ist nötig: Caddy erkennt geänderte Zertifikatsdateien bei unveränderter Konfiguration nicht
-if docker ps --format '{{.Names}}' | grep -qx caddy; then
+if [[ -n "$(docker ps -q --filter 'name=^caddy$')" ]]; then
   docker exec caddy caddy reload --config /etc/caddy/Caddyfile --force
   log "Caddy neu geladen"
 else

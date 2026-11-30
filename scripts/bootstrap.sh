@@ -14,6 +14,7 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSE_DIR="$REPO_DIR/compose"
 DATA_DEV="${DATA_DEV:-/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1}"
 DATA_LABEL="audiolib"
+SEED_FILE="${SEED_FILE:-/etc/audio-stack.env}"   # von create-vm.sh per Cloud-Init geschrieben
 
 log() { echo "[bootstrap] $*"; }
 die() { echo "[bootstrap] FEHLER: $*" >&2; exit 1; }
@@ -22,9 +23,20 @@ die() { echo "[bootstrap] FEHLER: $*" >&2; exit 1; }
 
 # --- 1. .env anlegen (einmalig, Passwort generieren) -------------------------
 if [[ ! -f "$COMPOSE_DIR/.env" ]]; then
-  pw="$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24)"
+  # kein "tr </dev/urandom | head": unter pipefail bricht das per SIGPIPE ab
+  pw="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
   sed "s/^PINCHFLAT_PASSWORD=.*/PINCHFLAT_PASSWORD=${pw}/" "$COMPOSE_DIR/.env.example" > "$COMPOSE_DIR/.env"
   chmod 600 "$COMPOSE_DIR/.env"
+  # Werte aus create-vm.sh (DOMAIN, ADMIN_NETS, LIBRARY_USERS) übernehmen, nur beim ersten Anlegen
+  if [[ -f "$SEED_FILE" ]]; then
+    while IFS= read -r line; do
+      line="${line#"${line%%[![:space:]]*}"}"
+      [[ "$line" =~ ^([A-Z_][A-Z0-9_]*)= ]] || continue
+      sed -i "/^${BASH_REMATCH[1]}=/d" "$COMPOSE_DIR/.env"
+      echo "$line" >> "$COMPOSE_DIR/.env"
+      log ".env aus $SEED_FILE: ${BASH_REMATCH[1]}"
+    done < "$SEED_FILE"
+  fi
   log ".env erzeugt (Pinchflat-Passwort steht in $COMPOSE_DIR/.env)"
 fi
 # neue Variablen aus .env.example in bestehende .env übernehmen (Werte bleiben unangetastet)

@@ -18,6 +18,7 @@ docs/                     Grundsetup, Reverse Proxy, Toolauswahl, Troubleshootin
 |---|---|
 | [docs/grundsetup.md](docs/grundsetup.md) | Pinchflat und ABS im Detail, Mehrbenutzer, iOS |
 | [docs/toolauswahl.md](docs/toolauswahl.md) | Geprüfte Alternativen, Entscheidung für Pinchflat + ABS, Proxmox-Varianten |
+| [docs/netzwerk-ip-dns.md](docs/netzwerk-ip-dns.md) | Feste IP, DNS-Server und DNS-Einträge |
 | [docs/reverse-proxy-caddy.md](docs/reverse-proxy-caddy.md) | Caddy im Stack, Wildcard-Zertifikat installieren und erneuern |
 | [docs/reverse-proxy-zoraxy.md](docs/reverse-proxy-zoraxy.md) | Alternative: externer Proxy Zoraxy (ungetestet) |
 | [docs/troubleshooting-reverse-proxy.md](docs/troubleshooting-reverse-proxy.md) | iOS-App ohne Cover oder Wiedergabe hinter einem Proxy |
@@ -37,43 +38,72 @@ Die Größe der Daten-Disk ist zugleich die harte Obergrenze der Bibliothek. Ver
 
 ## Deployment
 
-**Voraussetzungen auf dem PVE-Host**
+Der Ablauf hat drei Schritte. Die Konfiguration wird **beim Anlegen** übergeben, dann läuft der Bootstrap in der VM einmal automatisch und vollständig durch.
+
+### Voraussetzungen auf dem PVE-Host
 - Ein Storage mit Content-Typ `snippets`, Standard `local` (Datacenter → Storage → local → Edit → Content).
 - Der Public Key **deines Admin-Rechners** (nicht der des PVE-Hosts), auf den PVE-Host kopiert, z. B. nach `/root/admin-keys.pub`.
   Anmelden geht nur mit diesem Key. SSH-Login per Passwort ist im Debian-Cloud-Image deaktiviert.
 - Das Repo muss von der VM aus klonbar sein. Bei einem privaten Repo `REPO_URL` mit Token angeben
   (`https://<token>@github.com/...`, landet im Snippet auf dem PVE-Host) oder das Repo öffentlich machen. Es enthält keine Secrets.
+- DNS-Einträge `abs.<DOMAIN>` und `pinchflat.<DOMAIN>` zeigen auf die künftige VM-IP, siehe [docs/netzwerk-ip-dns.md](docs/netzwerk-ip-dns.md).
+
+### 1. VM anlegen (PVE-Host)
 
 ```bash
-# auf dem PVE-Host
 curl -fsSLO https://raw.githubusercontent.com/kurdem/MyYTBookShelf/main/proxmox/create-vm.sh
 chmod +x create-vm.sh
 REPO_URL=https://github.com/kurdem/MyYTBookShelf.git \
 SSH_KEY_FILE=/root/admin-keys.pub \
-VMID=210 DATA_DISK_GB=300 ./create-vm.sh
+VMID=210 DATA_DISK_GB=300 \
+IPCONFIG="ip=192.168.10.50/24,gw=192.168.10.1" NAMESERVER="192.168.10.1" \
+DOMAIN="home.example.de" \
+ADMIN_NETS="192.168.10.0/24 100.64.0.0/10" \
+LIBRARY_USERS="alice,bob,shared" \
+./create-vm.sh
 ```
 
-Weitere Variablen stehen im Kopf von `create-vm.sh`: `STORAGE`, `BRIDGE`, `VLAN`, `MEMORY`, `CORES`, `SYS_DISK`, `DATA_BACKUP`, `CIUSER` (Standard `admin`), `CIPASSWORD` (optional, nur für die Konsole).
+| Variable | Pflicht | Bedeutung |
+|---|---|---|
+| `REPO_URL`, `SSH_KEY_FILE` | ja | Repo und Public Key(s) für den Login |
+| `IPCONFIG`, `NAMESERVER`, `SEARCHDOMAIN` | nein | feste IP und DNS, ohne Angabe DHCP, siehe [docs/netzwerk-ip-dns.md](docs/netzwerk-ip-dns.md) |
+| `DOMAIN` | empfohlen | Basisdomain, ergibt `abs.<DOMAIN>` und `pinchflat.<DOMAIN>` |
+| `ADMIN_NETS` | nein | Netze mit Zugriff auf Pinchflat (Standard: private Netze + `100.64.0.0/10`) |
+| `LIBRARY_USERS` | nein | Benutzerordner (Standard: `shared`) |
+| `VMID`, `NAME`, `STORAGE`, `BRIDGE`, `VLAN`, `MEMORY`, `CORES`, `SYS_DISK`, `DATA_DISK_GB`, `DATA_BACKUP` | nein | VM-Hardware |
+| `CIUSER`, `CIPASSWORD` | nein | Login-User (Standard `admin`), optional Passwort nur für die Konsole |
 
-Danach im Gast:
+`DOMAIN`, `ADMIN_NETS` und `LIBRARY_USERS` landen über Cloud-Init in `/etc/audio-stack.env`. Der Bootstrap übernimmt sie beim **ersten** Anlegen der `compose/.env`.
+
+### 2. Bootstrap abwarten (VM, läuft automatisch)
+
 ```bash
-tail -f /var/log/audio-stack-bootstrap.log
+ssh admin@<vm>
+tail -f /var/log/audio-stack-bootstrap.log          # endet mit "fertig." und den URLs
 sudo grep PINCHFLAT_PASSWORD /opt/audio-stack/compose/.env
 ```
 
-**Konfiguration:** In `/opt/audio-stack/compose/.env` setzen:
-- `DOMAIN`: Basisdomain, ergibt `abs.<DOMAIN>` und `pinchflat.<DOMAIN>`
-- `ADMIN_NETS`: Netze mit Zugriff auf Pinchflat
-- `LIBRARY_USERS`: Benutzerordner, z. B. `alice,bob,shared`
+### 3. Wildcard-Zertifikat installieren (Admin-Rechner)
 
-Danach `sudo /opt/audio-stack/scripts/bootstrap.sh` erneut ausführen. Fehlende neue Variablen übernimmt das Skript aus `.env.example`.
+Bis dahin läuft Caddy mit einem selbstsignierten Platzhalter.
 
-**Zertifikat:** Ohne Zertifikat startet Caddy mit einem selbstsignierten Platzhalter. Das echte Wildcard-Zertifikat für `*.<DOMAIN>` installierst du so:
 ```bash
 scp fullchain.pem privkey.pem admin@<vm>:/tmp/
-ssh admin@<vm> 'sudo /opt/audio-stack/scripts/install-cert.sh /tmp/fullchain.pem /tmp/privkey.pem && rm -f /tmp/*.pem'
+ssh admin@<vm> 'sudo /opt/audio-stack/scripts/install-cert.sh /tmp/fullchain.pem /tmp/privkey.pem && rm -f /tmp/fullchain.pem /tmp/privkey.pem'
 ```
+
 Das Skript prüft Schlüsselpaar, SAN und Laufzeit vor dem Tausch und lädt Caddy dann neu. Details: [docs/reverse-proxy-caddy.md](docs/reverse-proxy-caddy.md).
+
+### Später ändern
+
+Die `.env` wird nur beim ersten Lauf angelegt, danach ist sie maßgeblich. Für Änderungen gilt:
+
+```bash
+sudo nano /opt/audio-stack/compose/.env              # z. B. LIBRARY_USERS um einen Benutzer erweitern
+sudo /opt/audio-stack/scripts/bootstrap.sh           # legt Ordner an, startet geänderte Container neu
+```
+
+Neue Variablen aus einem Repo-Update (`git pull`) übernimmt `bootstrap.sh` mit ihrem Standardwert aus `.env.example`. Vorhandene Werte bleiben unverändert.
 
 **Ohne Proxmox** (beliebiger Debian-Host): Repo nach `/opt/audio-stack` klonen und `sudo ./scripts/bootstrap.sh` ausführen.
 Ohne zweite Disk geht das mit `ALLOW_NO_DATA_DISK=1`, mit anderer Disk über `DATA_DEV=/dev/sdX`.
