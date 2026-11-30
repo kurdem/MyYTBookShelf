@@ -39,7 +39,8 @@ Die Größe der Daten-Disk ist zugleich die harte Obergrenze der Bibliothek. Ver
 
 **Voraussetzungen auf dem PVE-Host**
 - Ein Storage mit Content-Typ `snippets`, Standard `local` (Datacenter → Storage → local → Edit → Content).
-- Der Public Key für den SSH-Zugang.
+- Der Public Key **deines Admin-Rechners** (nicht der des PVE-Hosts), auf den PVE-Host kopiert, z. B. nach `/root/admin-keys.pub`.
+  Anmelden geht nur mit diesem Key. SSH-Login per Passwort ist im Debian-Cloud-Image deaktiviert.
 - Das Repo muss von der VM aus klonbar sein. Bei einem privaten Repo `REPO_URL` mit Token angeben
   (`https://<token>@github.com/...`, landet im Snippet auf dem PVE-Host) oder das Repo öffentlich machen. Es enthält keine Secrets.
 
@@ -48,11 +49,11 @@ Die Größe der Daten-Disk ist zugleich die harte Obergrenze der Bibliothek. Ver
 curl -fsSLO https://raw.githubusercontent.com/kurdem/MyYTBookShelf/main/proxmox/create-vm.sh
 chmod +x create-vm.sh
 REPO_URL=https://github.com/kurdem/MyYTBookShelf.git \
-SSH_KEY_FILE=/root/.ssh/id_ed25519.pub \
+SSH_KEY_FILE=/root/admin-keys.pub \
 VMID=210 DATA_DISK_GB=300 ./create-vm.sh
 ```
 
-Weitere Variablen stehen im Kopf von `create-vm.sh`: `STORAGE`, `BRIDGE`, `VLAN`, `MEMORY`, `CORES`, `SYS_DISK`, `DATA_BACKUP`, `CIUSER`.
+Weitere Variablen stehen im Kopf von `create-vm.sh`: `STORAGE`, `BRIDGE`, `VLAN`, `MEMORY`, `CORES`, `SYS_DISK`, `DATA_BACKUP`, `CIUSER` (Standard `admin`), `CIPASSWORD` (optional, nur für die Konsole).
 
 Danach im Gast:
 ```bash
@@ -78,6 +79,18 @@ Das Skript prüft Schlüsselpaar, SAN und Laufzeit vor dem Tausch und lädt Cadd
 Ohne zweite Disk geht das mit `ALLOW_NO_DATA_DISK=1`, mit anderer Disk über `DATA_DEV=/dev/sdX`.
 Eine Disk mit vorhandenem Dateisystem formatiert das Skript nur dann nicht neu, wenn sie das Label `audiolib` trägt.
 Jede andere belegte Disk lehnt es mit einem Fehler ab.
+
+### SSH-Anmeldung klappt nicht
+
+```bash
+ssh -v admin@<ip>                       # "Permission denied (publickey)" -> falscher oder fehlender Key
+qm cloudinit dump <vmid> user           # auf dem PVE-Host: welcher User, welche Keys sind hinterlegt?
+```
+Key nachtragen: Den Public Key deines Rechners auf den PVE-Host kopieren, dann
+`qm set <vmid> --sshkeys /root/admin-keys.pub` und `qm reboot <vmid>`.
+Proxmox leitet die Instance-ID aus der Cloud-Init-Konfiguration ab, deshalb wendet cloud-init die Keys beim nächsten Boot neu an *(ungeprüft)*.
+Dabei läuft auch `bootstrap.sh` erneut, das ist unkritisch, weil es idempotent ist.
+Notzugang über die Konsole: `qm set <vmid> --cipassword '<pw>'`, Neustart, dann `qm terminal <vmid>` oder noVNC.
 
 ## Ersteinrichtung (Kurzfassung, Details in [docs/grundsetup.md](docs/grundsetup.md))
 

@@ -4,7 +4,7 @@
 #   - Cloud-Init: SSH-Key, DHCP, Vendor-Data klont dieses Repo und startet bootstrap.sh
 #
 # Aufruf auf dem PVE-Host (als root), Werte per Umgebung überschreiben:
-#   REPO_URL=https://github.com/kurdem/MyYTBookShelf.git SSH_KEY_FILE=/root/.ssh/id_ed25519.pub \
+#   REPO_URL=https://github.com/kurdem/MyYTBookShelf.git SSH_KEY_FILE=/root/admin-keys.pub \
 #   VMID=210 DATA_DISK_GB=300 ./create-vm.sh
 set -euo pipefail
 
@@ -20,7 +20,10 @@ SYS_DISK="${SYS_DISK:-16G}"
 DATA_DISK_GB="${DATA_DISK_GB:-200}"         # Größe = harte Obergrenze der Bibliothek
 DATA_BACKUP="${DATA_BACKUP:-1}"             # 0 = Bibliothek aus vzdump-Backups ausnehmen
 CIUSER="${CIUSER:-admin}"
+# Public Key(s) des Rechners, von dem aus du dich anmeldest (nicht der Key des PVE-Hosts),
+# eine Zeile pro Key. SSH-Login per Passwort ist im Debian-Cloud-Image deaktiviert.
 SSH_KEY_FILE="${SSH_KEY_FILE:?SSH_KEY_FILE (Public Key) angeben}"
+CIPASSWORD="${CIPASSWORD:-}"                # optional: Passwort für die Konsole (qm terminal / noVNC)
 REPO_URL="${REPO_URL:?REPO_URL angeben}"
 REPO_BRANCH="${REPO_BRANCH:-main}"
 IMAGE_URL="${IMAGE_URL:-https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2}"
@@ -77,7 +80,10 @@ qm set "$VMID" --ide2 "${STORAGE}:cloudinit" --boot order=scsi0
 qm set "$VMID" --ciuser "$CIUSER" --sshkeys "$SSH_KEY_FILE" --ipconfig0 ip=dhcp \
   --cicustom "vendor=${SNIPPET_STORAGE}:snippets/${SNIPPET}"
 
+[[ -n "$CIPASSWORD" ]] && qm set "$VMID" --cipassword "$CIPASSWORD"
+
 qm start "$VMID"
 echo
 echo "VM $VMID gestartet. Bootstrap läuft im Gast, Log: /var/log/audio-stack-bootstrap.log"
 echo "IP ermitteln (sobald der Guest Agent läuft):  qm guest cmd $VMID network-get-interfaces"
+echo "Anmeldung:  ssh ${CIUSER}@<ip>   (nur mit dem Key aus $SSH_KEY_FILE)"
