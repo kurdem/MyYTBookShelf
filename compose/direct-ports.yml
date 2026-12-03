@@ -1,13 +1,10 @@
-# Optional: ABS und Pinchflat zusätzlich direkt per HTTP veröffentlichen (ohne Caddy),
-# z. B. zur Fehlersuche, um den Proxy bzw. DNS auszuschließen.
+# Optional: Pinchflat zusätzlich direkt per HTTP veröffentlichen (ohne Caddy), z. B. zur Fehlersuche.
+# Audiobookshelf hat einen eigenen Schalter: ABS_BIND in compose/.env (0.0.0.0 = aus dem Netz erreichbar).
 #
 # Einschalten:   cp compose/direct-ports.yml compose/docker-compose.override.yml && sudo ./scripts/bootstrap.sh
 # Ausschalten:   rm compose/docker-compose.override.yml && sudo ./scripts/bootstrap.sh
 # (docker compose lädt docker-compose.override.yml automatisch; die Datei ist in .gitignore)
 services:
-  audiobookshelf:
-    ports:
-      - "${ABS_PORT:-13378}:80"
   pinchflat:
     ports:
       - "${PINCHFLAT_PORT:-8945}:8945"

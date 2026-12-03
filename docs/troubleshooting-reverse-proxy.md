@@ -27,7 +27,7 @@ Die AAAA-Abfrage liefert jetzt nichts mehr. Danach den DNS-Cache auf den iOS-Ger
 
 **Zuerst:** `sudo /opt/audio-stack/scripts/diagnose.sh <ip-des-problemgeräts>` ausführen. Das Skript prüft die Punkte unten automatisch.
 
-**Schnelltest Proxy oder nicht:** Direkte Ports zuschalten (`cp compose/direct-ports.yml compose/docker-compose.override.yml && sudo ./scripts/bootstrap.sh`), dann in der App bzw. in Safari `http://<vm-ip>:13378` statt der HTTPS-Adresse verwenden. Danach wieder abschalten.
+**Schnelltest Proxy oder nicht:** Direkten ABS-Port freigeben (`ABS_BIND=0.0.0.0` in `compose/.env`, `bootstrap.sh`), dann in der App bzw. in Safari `http://<vm-ip>:13378` statt der HTTPS-Adresse verwenden. Danach wieder abschalten.
 - Geht es direkt, liegt die Ursache bei Proxy oder Zertifikat.
 - Geht es auch direkt nicht, liegt sie im Netz (DNS, Routing, MTU) oder beim Gerät.
 

@@ -8,13 +8,12 @@ Stand: 2026-11-29. Teil des Stacks (`compose/docker-compose.yml`, Service `caddy
 ```
 Client ──443──► caddy ──► audiobookshelf:80   (<ABS_HOST>.<DOMAIN>, für alle)
                      └──► pinchflat:8945      (<PINCHFLAT_HOST>.<DOMAIN>, nur ADMIN_NETS, sonst 403)
-(optional, nur zur Fehlersuche: direkte Ports 13378/8945 per compose/direct-ports.yml)
+Client ──13378─────────► audiobookshelf:80   (direkt, HTTP, nur mit ABS_BIND=0.0.0.0, z. B. Home Assistant)
 ```
 
 - Hostnamen per `compose/.env`: `ABS_HOST` (Standard `abs`), `PINCHFLAT_HOST` (Standard `pinchflat`). Das Caddyfile nicht editieren.
-- Standardmäßig veröffentlicht nur Caddy Ports. Direkte Ports für ABS (13378) und Pinchflat (8945) lassen sich zur Fehlersuche zuschalten:
-  `cp compose/direct-ports.yml compose/docker-compose.override.yml && sudo ./scripts/bootstrap.sh`.
-  Abschalten: Override-Datei löschen, `bootstrap.sh` erneut ausführen.
+- Audiobookshelf hat zusätzlich einen direkten HTTP-Port (13378). Er ist standardmäßig nur lokal und mit `ABS_BIND=0.0.0.0` aus dem Netz erreichbar, z. B. für Home Assistant.
+  Pinchflat direkt nur zur Fehlersuche per `compose/direct-ports.yml`, siehe README.
 - Nur HTTP/1.1 und HTTP/2. HTTP/3 ist abgeschaltet, weil Port 443/udp nicht veröffentlicht ist.
 - Zugriffslog für ABS ist an: `docker logs -f caddy`. Die Docker-Logs sind auf 3 × 10 MB je Container begrenzt.
 - `compose/caddy/` ist als Ordner eingebunden. Änderungen am Caddyfile werden mit `docker exec caddy caddy reload --config /etc/caddy/Caddyfile` wirksam.

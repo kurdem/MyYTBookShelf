@@ -69,6 +69,7 @@ LIBRARY_USERS="alice,bob,shared" \
 | `REPO_URL`, `SSH_KEY_FILE` | ja | Repo und Public Key(s) für den Login |
 | `IPCONFIG`, `NAMESERVER`, `SEARCHDOMAIN` | nein | feste IP und DNS, ohne Angabe DHCP, siehe [docs/netzwerk-ip-dns.md](docs/netzwerk-ip-dns.md) |
 | `DOMAIN` | empfohlen | Basisdomain, ergibt `<ABS_HOST>.<DOMAIN>` und `<PINCHFLAT_HOST>.<DOMAIN>` |
+| `ABS_BIND`, `ABS_PORT` | nein | Direkter HTTP-Port für Audiobookshelf, z. B. für Home Assistant (Standard nur lokal, `127.0.0.1`), nur in `compose/.env` |
 | `ABS_HOST`, `PINCHFLAT_HOST` | nein | Hostnamen ohne Domain (Standard `abs`, `pinchflat`), nur in `compose/.env` |
 | `ADMIN_NETS` | nein | Netze mit Zugriff auf Pinchflat (Standard: private Netze + `100.64.0.0/10`) |
 | `LIBRARY_USERS` | nein | Benutzerordner (Standard: `shared`) |
@@ -169,34 +170,46 @@ sudo ./scripts/update.sh                  # Images sofort aktualisieren
 docker compose --project-directory compose logs -f
 ```
 
-### Direkte Ports (nur zur Fehlersuche)
+### Audiobookshelf-API direkt (z. B. für Home Assistant)
 
-Standardmäßig veröffentlicht nur Caddy Ports (80/443). Audiobookshelf und Pinchflat sind von außen nur über Caddy erreichbar,
-Pinchflat zusätzlich nur aus `ADMIN_NETS`.
+Audiobookshelf hat zusätzlich zu Caddy einen HTTP-Port. Standardmäßig ist er nur auf der VM selbst erreichbar (`ABS_BIND=127.0.0.1`).
+Für Home Assistant oder andere Systeme im Netz:
 
 ```bash
 cd /opt/audio-stack
-# einschalten: ABS http://<vm-ip>:13378, Pinchflat http://<vm-ip>:8945
+sudo sed -i 's/^ABS_BIND=.*/ABS_BIND=0.0.0.0/' compose/.env
+sudo ./scripts/bootstrap.sh
+curl -s http://<vm-ip>:13378/status            # von einem anderen Rechner
+```
+
+- In Home Assistant als Server `http://<vm-ip>:13378` eintragen. Alternativ geht `https://<ABS_HOST>.<DOMAIN>` über Caddy, das ist dieselbe API, nur verschlüsselt.
+- Für die Anmeldung von Home Assistant am besten einen eigenen Benutzer oder API-Key in Audiobookshelf anlegen statt des Admin-Kontos.
+- Der Port ist unverschlüsselt und für das ganze Netz offen. Wer nur Home Assistant zulassen will, beschränkt ihn per Firewall auf dessen IP.
+- Zurück: `ABS_BIND=127.0.0.1` setzen, `bootstrap.sh` erneut ausführen.
+
+### Pinchflat direkt (nur zur Fehlersuche)
+
+Pinchflat ist nur über Caddy erreichbar und zusätzlich auf `ADMIN_NETS` beschränkt.
+
+```bash
+cd /opt/audio-stack
+# einschalten: http://<vm-ip>:8945
 sudo cp compose/direct-ports.yml compose/docker-compose.override.yml && sudo ./scripts/bootstrap.sh
 # ausschalten
 sudo rm compose/docker-compose.override.yml && sudo ./scripts/bootstrap.sh
-# prüfen: im Normalbetrieb nur caddy mit 80/443
+# prüfen
 sudo docker ps --format 'table {{.Names}}\t{{.Ports}}'
 ```
 
-- `docker-compose.override.yml` steht in `.gitignore` und wird von `docker compose` automatisch geladen. Solange die Datei existiert, gibt `bootstrap.sh` eine Warnung aus.
-- Ports ändern: `ABS_PORT` / `PINCHFLAT_PORT` in `compose/.env`.
-- Clients, die auf `http://<vm-ip>:13378` eingestellt sind (z. B. zum Testen in einer App), nach dem Abschalten wieder auf `https://<ABS_HOST>.<DOMAIN>` umstellen.
+`docker-compose.override.yml` steht in `.gitignore` und wird von `docker compose` automatisch geladen. Solange die Datei existiert, gibt `bootstrap.sh` eine Warnung aus.
 
 ## Hinweise
 - `--embed-chapters` in `base-config.txt` stellt sicher, dass YouTube-Kapitel in der Datei landen.
   Eigene yt-dlp-Optionen hebeln laut Pinchflat dessen Zusagen zur Medienverwaltung aus, deshalb minimal halten.
 - Caddy erneuert das Wildcard-Zertifikat **nicht** selbst. Rechtzeitig tauschen: Das Ablaufdatum steht in
   `/srv/audio/app/caddy/certs/notafter.txt` und wird bei jedem `bootstrap.sh`-Lauf ausgegeben.
-- Ports: nur Caddy (80/443). ABS und Pinchflat sind von außen nur über Caddy erreichbar.
-  Zur Fehlersuche lassen sich direkte Ports (13378, 8945) zuschalten:
-  `cp compose/direct-ports.yml compose/docker-compose.override.yml`, dann `bootstrap.sh`.
-  Zum Abschalten die Override-Datei löschen und `bootstrap.sh` erneut ausführen.
+- Ports: Caddy 80/443. Audiobookshelf zusätzlich auf 13378, standardmäßig nur lokal (`ABS_BIND`). Pinchflat nur über Caddy.
+  Siehe die Abschnitte „Audiobookshelf-API direkt“ und „Pinchflat direkt“.
 - Hostnamen und Ports stehen in `compose/.env`, nicht im Caddyfile. Ein lokal geändertes Caddyfile blockiert `git pull`.
 - Monitoring ist nicht enthalten (geplant über Home Assistant).
 - Status: Syntax ist geprüft (bash, shellcheck, `docker compose config`, Cloud-Init-YAML), `install-cert.sh` mit Test-Zertifikaten.

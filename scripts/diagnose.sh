@@ -119,12 +119,16 @@ t() { # name url [extra curl args]
 t "Caddy  https://$ABS_FQDN/"            "https://$ABS_FQDN/"            --resolve "$ABS_FQDN:443:127.0.0.1"
 t "Caddy  https://$ABS_FQDN/status"      "https://$ABS_FQDN/status"      --resolve "$ABS_FQDN:443:127.0.0.1"
 t "Caddy  http://$ABS_FQDN/ (Redirect)"  "http://$ABS_FQDN/"             --resolve "$ABS_FQDN:80:127.0.0.1"
-if [[ -n "$(docker port audiobookshelf 80 2>/dev/null)" ]]; then
-  info "direkte Ports sind veröffentlicht (docker-compose.override.yml):"
+abs_pub="$(docker port audiobookshelf 80 2>/dev/null | tr '\n' ' ')"
+if [[ -n "$abs_pub" ]]; then
+  info "ABS direkt veröffentlicht auf: $abs_pub"
   t "Direkt http://127.0.0.1:${ABS_PORT:-13378}/status" "http://127.0.0.1:${ABS_PORT:-13378}/status"
+fi
+if [[ -n "$(docker port pinchflat 8945 2>/dev/null)" ]]; then
+  info "Pinchflat direkt veröffentlicht (docker-compose.override.yml):"
   t "Direkt http://127.0.0.1:${PINCHFLAT_PORT:-8945}/" "http://127.0.0.1:${PINCHFLAT_PORT:-8945}/"
 else
-  ok "keine direkten Ports veröffentlicht (nur über Caddy erreichbar)"
+  ok "Pinchflat nur über Caddy erreichbar"
 fi
 alt="$(curl -skI -m 10 --resolve "$ABS_FQDN:443:127.0.0.1" "https://$ABS_FQDN/" | grep -i '^alt-svc')"
 [[ -n "$alt" ]] && warn "Caddy kündigt HTTP/3 an ($alt), Port 443/udp ist aber nicht freigegeben" || ok "kein HTTP/3-Alt-Svc"
