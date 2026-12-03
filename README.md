@@ -9,6 +9,7 @@ Davor steht Caddy als Reverse Proxy mit einem manuell installierten Wildcard-Zer
 proxmox/create-vm.sh      VM anlegen (auf dem PVE-Host)
 scripts/bootstrap.sh      Docker, Daten-Disk, Verzeichnisse, Stack starten (im Gast, idempotent)
 scripts/install-cert.sh   Wildcard-Zertifikat prüfen, installieren, Caddy neu laden
+scripts/diagnose.sh       Fehlersuche: prüft Container, Proxy, Zertifikat, Bibliothek, Netz in einem Lauf
 scripts/update.sh         Images aktualisieren (Cron, sonntags 04:17)
 compose/                  docker-compose.yml, Caddyfile, .env.example, yt-dlp-Basiskonfiguration
 docs/                     Grundsetup, Reverse Proxy, Toolauswahl, Troubleshooting
@@ -46,7 +47,7 @@ Der Ablauf hat drei Schritte. Die Konfiguration wird **beim Anlegen** übergeben
   Anmelden geht nur mit diesem Key. SSH-Login per Passwort ist im Debian-Cloud-Image deaktiviert.
 - Das Repo muss von der VM aus klonbar sein. Bei einem privaten Repo `REPO_URL` mit Token angeben
   (`https://<token>@github.com/...`, landet im Snippet auf dem PVE-Host) oder das Repo öffentlich machen. Es enthält keine Secrets.
-- DNS-Einträge `abs.<DOMAIN>` und `pinchflat.<DOMAIN>` zeigen auf die künftige VM-IP, siehe [docs/netzwerk-ip-dns.md](docs/netzwerk-ip-dns.md).
+- DNS-Einträge `<ABS_HOST>.<DOMAIN>` und `<PINCHFLAT_HOST>.<DOMAIN>` (Standard `abs.` und `pinchflat.`) zeigen auf die künftige VM-IP, siehe [docs/netzwerk-ip-dns.md](docs/netzwerk-ip-dns.md).
 
 ### 1. VM anlegen (PVE-Host)
 
@@ -67,7 +68,8 @@ LIBRARY_USERS="alice,bob,shared" \
 |---|---|---|
 | `REPO_URL`, `SSH_KEY_FILE` | ja | Repo und Public Key(s) für den Login |
 | `IPCONFIG`, `NAMESERVER`, `SEARCHDOMAIN` | nein | feste IP und DNS, ohne Angabe DHCP, siehe [docs/netzwerk-ip-dns.md](docs/netzwerk-ip-dns.md) |
-| `DOMAIN` | empfohlen | Basisdomain, ergibt `abs.<DOMAIN>` und `pinchflat.<DOMAIN>` |
+| `DOMAIN` | empfohlen | Basisdomain, ergibt `<ABS_HOST>.<DOMAIN>` und `<PINCHFLAT_HOST>.<DOMAIN>` |
+| `ABS_HOST`, `PINCHFLAT_HOST` | nein | Hostnamen ohne Domain (Standard `abs`, `pinchflat`), nur in `compose/.env` |
 | `ADMIN_NETS` | nein | Netze mit Zugriff auf Pinchflat (Standard: private Netze + `100.64.0.0/10`) |
 | `LIBRARY_USERS` | nein | Benutzerordner (Standard: `shared`) |
 | `VMID`, `NAME`, `STORAGE`, `BRIDGE`, `VLAN`, `MEMORY`, `CORES`, `SYS_DISK`, `DATA_DISK_GB`, `DATA_BACKUP` | nein | VM-Hardware |
@@ -93,6 +95,19 @@ ssh admin@<vm> 'sudo /opt/audio-stack/scripts/install-cert.sh /tmp/fullchain.pem
 ```
 
 Das Skript prüft Schlüsselpaar, SAN und Laufzeit vor dem Tausch und lädt Caddy dann neu. Details: [docs/reverse-proxy-caddy.md](docs/reverse-proxy-caddy.md).
+
+### Fehlersuche
+
+```bash
+sudo /opt/audio-stack/scripts/diagnose.sh [ip-eines-problemgeräts] | tee /tmp/diagnose.txt
+```
+Das Skript ändert nichts und blendet Passwörter aus. Es prüft:
+- Container und Konfiguration (auch, ob der Container eine veraltete Version des Caddyfiles nutzt)
+- das Zertifikat inklusive der Apple-Vorgaben
+- HTTP über Caddy und über die direkten Ports
+- die Bibliothek: Codecs, Sonderzeichen, Besitzer
+- Fehler in den Logs
+- optional Ping und MTU zum Problemgerät
 
 ### Später ändern
 
@@ -129,7 +144,7 @@ Abhilfe: `qm terminal <vmid>` bzw. in der GUI *Console → xterm.js*, oder `qm s
 
 ## Ersteinrichtung (Kurzfassung, Details in [docs/grundsetup.md](docs/grundsetup.md))
 
-**Pinchflat** `https://pinchflat.<DOMAIN>` (nur aus `ADMIN_NETS`), je Benutzer:
+**Pinchflat** `https://<PINCHFLAT_HOST>.<DOMAIN>` (nur aus `ADMIN_NETS`) oder direkt `http://<vm-ip>:8945`, je Benutzer:
 1. Media Profile „Hörbuch – <Name>“
    - Output path template: `/<benutzer>/{{ title }}/{{ title }} [{{ id }}].{{ ext }}`
    - Preferred Resolution: **Audio Only**
@@ -137,13 +152,13 @@ Abhilfe: `qm terminal <vmid>` bzw. in der GUI *Console → xterm.js*, oder `qm s
 2. Je Playlist eine Source: **nicht gelistete** YouTube-Playlist im Format `https://www.youtube.com/playlist?list=<ID>`
    (nicht `watch?v=…&list=…`), Profil des Benutzers, Download Media an, Cookies: Disabled, keine Retention.
 
-**Audiobookshelf** `https://abs.<DOMAIN>` (mindestens Version 2.32.2):
+**Audiobookshelf** `https://<ABS_HOST>.<DOMAIN>` oder direkt `http://<vm-ip>:13378` (mindestens Version 2.32.2):
 1. Admin-Konto anlegen.
 2. Je Benutzer eine Library vom Typ Books mit dem Ordner `/audiobooks/youtube/<benutzer>`, dazu `shared` für alle.
 3. Je Benutzer ein eigenes Konto. In den Permissions „Access all libraries“ deaktivieren und die eigene Bibliothek plus `shared` freigeben.
 4. Titel bei Bedarf per **Match** oder manuell korrigieren. Das ändert nur die Metadaten, nicht die Dateien.
 
-**iOS:** Eine Audiobookshelf-App wie AudioBooth, ShelfPlayer oder Fable Frog installieren, `https://abs.<DOMAIN>` eintragen, Bücher herunterladen.
+**iOS:** Eine Audiobookshelf-App wie AudioBooth, ShelfPlayer oder Fable Frog installieren, `https://<ABS_HOST>.<DOMAIN>` eintragen, Bücher herunterladen.
 
 ## Betrieb
 
@@ -159,7 +174,9 @@ docker compose --project-directory compose logs -f
   Eigene yt-dlp-Optionen hebeln laut Pinchflat dessen Zusagen zur Medienverwaltung aus, deshalb minimal halten.
 - Caddy erneuert das Wildcard-Zertifikat **nicht** selbst. Rechtzeitig tauschen: Das Ablaufdatum steht in
   `/srv/audio/app/caddy/certs/notafter.txt` und wird bei jedem `bootstrap.sh`-Lauf ausgegeben.
-- Nur Caddy veröffentlicht Ports (80/443). ABS und Pinchflat sind nicht direkt erreichbar.
+- Ports: Caddy 80/443. Zusätzlich sind ABS (`ABS_PORT`, 13378) und Pinchflat (`PINCHFLAT_PORT`, 8945) direkt per HTTP erreichbar,
+  z. B. um den Proxy zu umgehen. Wer das nicht will, entfernt die `ports:` bei diesen Diensten.
+- Hostnamen und Ports stehen in `compose/.env`, nicht im Caddyfile. Ein lokal geändertes Caddyfile blockiert `git pull`.
 - Monitoring ist nicht enthalten (geplant über Home Assistant).
 - Status: Syntax ist geprüft (bash, shellcheck, `docker compose config`, Cloud-Init-YAML), `install-cert.sh` mit Test-Zertifikaten.
   Das Caddyfile ist nicht mit `caddy validate` geprüft.

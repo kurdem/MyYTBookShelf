@@ -1,21 +1,29 @@
 # Reverse Proxy mit manuell installiertem Wildcard-Zertifikat (*.{$DOMAIN}).
+# Hostnamen per compose/.env: ABS_HOST (Standard abs), PINCHFLAT_HOST (Standard pinchflat).
+# Nicht hier editieren, sonst blockiert "git pull" - Werte gehören in die .env.
 # Zertifikat tauschen: scripts/install-cert.sh <fullchain.pem> <privkey.pem>
 {
 	# kein ACME; Redirect HTTP -> HTTPS bleibt aktiv
 	auto_https disable_certs
+	# nur HTTP/1.1 und HTTP/2: Port 443/udp ist nicht veröffentlicht, HTTP/3 würde ins Leere angekündigt
+	servers {
+		protocols h1 h2
+	}
 }
 
 (wildcard) {
 	tls /certs/fullchain.pem /certs/privkey.pem
 }
 
-abs.{$DOMAIN} {
+{$ABS_HOST:abs}.{$DOMAIN} {
 	import wildcard
+	# Zugriffslog nach stdout: docker logs -f caddy
+	log
 	# WebSocket wird von reverse_proxy automatisch durchgereicht
 	reverse_proxy audiobookshelf:80
 }
 
-pinchflat.{$DOMAIN} {
+{$PINCHFLAT_HOST:pinchflat}.{$DOMAIN} {
 	import wildcard
 	# nur aus Admin-Netzen (LAN/VPN), sonst 403
 	@extern not remote_ip {$ADMIN_NETS}

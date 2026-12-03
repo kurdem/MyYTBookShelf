@@ -1,6 +1,12 @@
 # Troubleshooting: ABS hinter Zoraxy, iOS-App ohne Cover und Wiedergabe
 
-Stand: 2026-11-28. **Status: zurückgestellt.**
+Stand: 2026-12-03.
+
+**Zuerst:** `sudo /opt/audio-stack/scripts/diagnose.sh <ip-des-problemgeräts>` ausführen. Das Skript prüft die Punkte unten automatisch.
+
+**Schnelltest Proxy oder nicht:** In der App bzw. in Safari `http://<vm-ip>:13378` statt der HTTPS-Adresse verwenden.
+- Geht es direkt, liegt die Ursache bei Proxy oder Zertifikat.
+- Geht es auch direkt nicht, liegt sie im Netz (DNS, Routing, MTU) oder beim Gerät.
 
 **Symptom:** Über den Web-Client läuft die Wiedergabe. In der iOS-App AudioBooth gibt es keine Thumbnails und nichts lässt sich abspielen.
 
@@ -26,7 +32,11 @@ oder am Zertifikat. Die Ursache ist nicht sicher benannt. Die Schritte grenzen s
 - Bei einem Zertifikat der internen CA oder einem selbstsignierten Zertifikat muss die Root-CA auf dem iPhone ausdrücklich vertraut werden.
   Das Profil zu installieren allein reicht nicht:
   **Einstellungen → Allgemein → Info → Zertifikatsvertrauenseinstellungen → Root-CA aktivieren.**
-- Der vollständige Hostname muss im SAN stehen. Den CN allein ignoriert iOS.
+- Apple-Vorgaben für TLS-Serverzertifikate (iOS 13+/macOS 10.15+), auch bei eigener CA:
+  RSA ≥ 2048 Bit, SHA-2-Signatur, Hostname im **SAN** (den CN allein ignoriert iOS), EKU **serverAuth**,
+  Laufzeit **≤ 825 Tage**. Verstößt das Zertifikat dagegen, lehnt iOS es ab.
+- Typisches Bild bei fehlendem Vertrauen: Die Anmeldung in der App klappt, wenn die App Zertifikatsfehler zulässt. Cover und Audio laden aber über eigene Verbindungen (Bild-Loader, AVPlayer), die das nicht tun.
+  Solche fehlgeschlagenen TLS-Handshakes tauchen im Zugriffslog von Caddy **nicht** auf. *(Erklärung plausibel, nicht für AudioBooth geprüft)*
 - Ein Let's-Encrypt-Zertifikat über Zoraxy (ACME) erspart diesen Schritt.
 - **TLS-Version:** In einem ähnlichen Fall bei Plex führte eine erzwungene Mindestversion TLS 1.3 zu einem fehlgeschlagenen Handshake.
   In Zoraxy probehalber TLS 1.2 als Minimum setzen.

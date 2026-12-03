@@ -37,7 +37,7 @@ key_pub="$(openssl pkey -in "$src_key" -pubout | openssl sha256)"
 [[ "$cert_pub" == "$key_pub" ]] || die "Schlüssel passt nicht zum Zertifikat"
 
 san="$(openssl x509 -in "$src_cert" -noout -ext subjectAltName 2>/dev/null | tail -n +2 | tr -d ' ')"
-for host in "abs.$DOMAIN" "pinchflat.$DOMAIN"; do
+for host in "${ABS_HOST:-abs}.$DOMAIN" "${PINCHFLAT_HOST:-pinchflat}.$DOMAIN"; do
   if [[ ",$san," != *",DNS:*.$DOMAIN,"* && ",$san," != *",DNS:$host,"* ]]; then
     die "Zertifikat deckt $host nicht ab (SAN: ${san:-leer})"
   fi
