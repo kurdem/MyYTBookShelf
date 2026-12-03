@@ -2,6 +2,29 @@
 
 Stand: 2026-12-03.
 
+## Gelöster Fall (2026-12-03): widersprüchliches DNS
+
+**Symptom:** iPhone und iPad konnten sich in AudioBooth anmelden, hatten aber keine Cover und keine Wiedergabe.
+Safari auf dem iPad hing schon bei der Anmeldung. Der Mac lief einwandfrei. Unter Zoraxy und unter Caddy war das Bild identisch.
+Mit `http://<vm-ip>:13378` funktionierte alles.
+
+**Ursache:** Der interne DNS hatte für `audio.intern.example.de` nur einen A-Eintrag. AAAA-Anfragen leitete er an den öffentlichen DNS weiter,
+und dort lieferte ein Wildcard-CNAME `*.intern.example.de → vpn.extern.example.de` eine andere Antwort.
+iOS fragt A und AAAA parallel ab und speichert den CNAME. Dadurch ging ein Teil der Verbindungen nicht zur VM.
+Im Zugriffslog von Caddy fehlten diese Anfragen deshalb komplett.
+
+```bash
+dig +short A    audio.intern.example.de @<interner-dns>   # <vm-ip>
+dig +short AAAA audio.intern.example.de @<interner-dns>   # vpn.extern.example.de.  <- Widerspruch
+```
+
+**Lösung:** Die Zone `intern.example.de` auf dem internen DNS so angelegt, dass er sie vollständig selbst beantwortet, und den öffentlichen Wildcard-CNAME gelöscht.
+Die AAAA-Abfrage liefert jetzt nichts mehr. Danach den DNS-Cache auf den iOS-Geräten leeren (Flugmodus an/aus).
+
+**Merke:** Funktionieren der direkte Port und der Mac, iOS über den Namen aber nicht, zuerst A **und** AAAA des Namens prüfen, am internen und am öffentlichen DNS.
+
+## Allgemeine Prüfschritte
+
 **Zuerst:** `sudo /opt/audio-stack/scripts/diagnose.sh <ip-des-problemgeräts>` ausführen. Das Skript prüft die Punkte unten automatisch.
 
 **Schnelltest Proxy oder nicht:** In der App bzw. in Safari `http://<vm-ip>:13378` statt der HTTPS-Adresse verwenden.

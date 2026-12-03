@@ -66,6 +66,9 @@ Auf deinem DNS-Server, z. B. AD-DNS, Pi-hole oder Router:
 | `abs.<DOMAIN>` | A oder CNAME → `audio.<DOMAIN>` | VM |
 | `pinchflat.<DOMAIN>` | A oder CNAME → `audio.<DOMAIN>` | VM |
 
+- **Der interne DNS muss die Zone vollständig selbst beantworten,** auch AAAA mit „kein Eintrag“. Leitet er AAAA-Anfragen nach außen weiter
+  und gibt es dort z. B. einen Wildcard-CNAME, verbinden sich iOS-Geräte teilweise zum falschen Ziel.
+  Prüfen: `dig +short AAAA <name> @<interner-dns>` muss leer sein. Siehe [troubleshooting-reverse-proxy.md](troubleshooting-reverse-proxy.md).
 - Die Namen müssen zum Wildcard-Zertifikat `*.<DOMAIN>` passen, siehe [reverse-proxy-caddy.md](reverse-proxy-caddy.md).
 - Von außen per VPN (z. B. NetBird): Die Clients müssen denselben internen DNS nutzen oder einen eigenen Eintrag haben, der auf die VM zeigt.
   Gibt es einen öffentlichen DNS-Eintrag mit anderem Ziel, brauchst du Split-DNS.
