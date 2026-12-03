@@ -164,10 +164,29 @@ Abhilfe: `qm terminal <vmid>` bzw. in der GUI *Console → xterm.js*, oder `qm s
 
 ```bash
 cd /opt/audio-stack
-git pull && sudo ./scripts/bootstrap.sh   # Änderungen aus dem Repo übernehmen
+sudo git pull && sudo ./scripts/bootstrap.sh   # Änderungen aus dem Repo übernehmen
 sudo ./scripts/update.sh                  # Images sofort aktualisieren
 docker compose --project-directory compose logs -f
 ```
+
+### Direkte Ports (nur zur Fehlersuche)
+
+Standardmäßig veröffentlicht nur Caddy Ports (80/443). Audiobookshelf und Pinchflat sind von außen nur über Caddy erreichbar,
+Pinchflat zusätzlich nur aus `ADMIN_NETS`.
+
+```bash
+cd /opt/audio-stack
+# einschalten: ABS http://<vm-ip>:13378, Pinchflat http://<vm-ip>:8945
+sudo cp compose/direct-ports.yml compose/docker-compose.override.yml && sudo ./scripts/bootstrap.sh
+# ausschalten
+sudo rm compose/docker-compose.override.yml && sudo ./scripts/bootstrap.sh
+# prüfen: im Normalbetrieb nur caddy mit 80/443
+sudo docker ps --format 'table {{.Names}}\t{{.Ports}}'
+```
+
+- `docker-compose.override.yml` steht in `.gitignore` und wird von `docker compose` automatisch geladen. Solange die Datei existiert, gibt `bootstrap.sh` eine Warnung aus.
+- Ports ändern: `ABS_PORT` / `PINCHFLAT_PORT` in `compose/.env`.
+- Clients, die auf `http://<vm-ip>:13378` eingestellt sind (z. B. zum Testen in einer App), nach dem Abschalten wieder auf `https://<ABS_HOST>.<DOMAIN>` umstellen.
 
 ## Hinweise
 - `--embed-chapters` in `base-config.txt` stellt sicher, dass YouTube-Kapitel in der Datei landen.
