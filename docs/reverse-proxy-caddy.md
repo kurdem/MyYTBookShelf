@@ -93,7 +93,7 @@ Danach in der ABS-App `https://abs.<DOMAIN>` eintragen und ein Cover sowie die W
 
 ## Alternative: externer Reverse Proxy (Zoraxy)
 
-Soll stattdessen ein vorhandener Proxy wie Zoraxy vorne stehen (siehe [reverse-proxy-zoraxy.md](reverse-proxy-zoraxy.md)), entfernst du den Service `caddy` aus der Compose-Datei und schaltest die direkten Ports über `compose/direct-ports.yml` dauerhaft ein.
+Soll stattdessen ein vorhandener Proxy wie Zoraxy vorne stehen (siehe [reverse-proxy-zoraxy.md](reverse-proxy-zoraxy.md)), entfernst du den Service `caddy` aus der Compose-Datei setzt `ABS_BIND=0.0.0.0` in `compose/.env` und schaltest Pinchflat über `compose/direct-ports.yml` dauerhaft frei.
 
 ## Quellen
 
