@@ -53,9 +53,10 @@ services:
     user: "${PUID}:${PGID}"
     environment:
       - TZ=${TZ}
-    # nur über Caddy erreichbar; direkte Ports bei Bedarf: compose/direct-ports.yml
-    expose:
-      - "80"
+    # Direkter HTTP-Port (z. B. für die API von Home Assistant). ABS_BIND=127.0.0.1 = nur lokal,
+    # ABS_BIND=0.0.0.0 = aus dem Netz erreichbar. Standard über HTTPS bleibt Caddy.
+    ports:
+      - "${ABS_BIND:-127.0.0.1}:${ABS_PORT:-13378}:80"
     volumes:
       - ${APP_ROOT}/abs/config:/config
       - ${APP_ROOT}/abs/metadata:/metadata

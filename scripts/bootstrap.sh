@@ -144,9 +144,11 @@ log "fertig."
 ip="$(hostname -I | awk '{print $1}')"
 log "  Audiobookshelf:  https://${ABS_HOST:-abs}.$DOMAIN"
 log "  Pinchflat:       https://${PINCHFLAT_HOST:-pinchflat}.$DOMAIN (nur aus ADMIN_NETS)"
+if [[ "${ABS_BIND:-127.0.0.1}" != "127.0.0.1" ]]; then
+  log "  ABS-API direkt:  http://$ip:${ABS_PORT:-13378}   (ABS_BIND=${ABS_BIND}, unverschlüsselt)"
+fi
 if [[ -f "$COMPOSE_DIR/docker-compose.override.yml" ]]; then
-  log "  WARNUNG: docker-compose.override.yml aktiv - direkte Ports offen:"
-  log "           http://$ip:${ABS_PORT:-13378} (ABS), http://$ip:${PINCHFLAT_PORT:-8945} (Pinchflat)"
+  log "  WARNUNG: docker-compose.override.yml aktiv - Pinchflat direkt offen: http://$ip:${PINCHFLAT_PORT:-8945}"
 fi
 log "                   User: $PINCHFLAT_USER, Passwort in $COMPOSE_DIR/.env"
 log "  Zertifikat:      $(openssl x509 -noout -enddate -in "$cert_dir/fullchain.pem" | cut -d= -f2)"
