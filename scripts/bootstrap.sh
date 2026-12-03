@@ -130,6 +130,10 @@ fi
 # --- 5. Stack starten ---------------------------------------------------------
 docker compose --project-directory "$COMPOSE_DIR" pull -q
 docker compose --project-directory "$COMPOSE_DIR" up -d
+# Caddyfile-Änderungen (z. B. nach git pull) übernehmen; Container läuft bereits
+sleep 3
+docker exec caddy caddy reload --config /etc/caddy/Caddyfile --force >/dev/null 2>&1 \
+  || log "WARNUNG: caddy reload fehlgeschlagen - prüfen mit: docker logs caddy"
 
 # --- 6. Wöchentliches Image-Update (So 04:17) -------------------------------
 cat > /etc/cron.d/audio-stack-update <<EOF
@@ -137,6 +141,8 @@ cat > /etc/cron.d/audio-stack-update <<EOF
 EOF
 
 log "fertig."
-log "  Audiobookshelf:  https://abs.$DOMAIN"
-log "  Pinchflat:       https://pinchflat.$DOMAIN   (nur aus ADMIN_NETS; User: $PINCHFLAT_USER, Passwort in $COMPOSE_DIR/.env)"
+ip="$(hostname -I | awk '{print $1}')"
+log "  Audiobookshelf:  https://${ABS_HOST:-abs}.$DOMAIN   direkt: http://$ip:${ABS_PORT:-13378}"
+log "  Pinchflat:       https://${PINCHFLAT_HOST:-pinchflat}.$DOMAIN (nur aus ADMIN_NETS)   direkt: http://$ip:${PINCHFLAT_PORT:-8945}"
+log "                   User: $PINCHFLAT_USER, Passwort in $COMPOSE_DIR/.env"
 log "  Zertifikat:      $(openssl x509 -noout -enddate -in "$cert_dir/fullchain.pem" | cut -d= -f2)"

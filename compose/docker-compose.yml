@@ -1,3 +1,9 @@
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   caddy:
     image: caddy:2
@@ -5,17 +11,21 @@ services:
     environment:
       - DOMAIN=${DOMAIN}
       - ADMIN_NETS=${ADMIN_NETS}
+      - ABS_HOST=${ABS_HOST:-abs}
+      - PINCHFLAT_HOST=${PINCHFLAT_HOST:-pinchflat}
     ports:
       - "80:80"
       - "443:443"
     volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Ordner statt Einzeldatei: Änderungen am Caddyfile sind nach "caddy reload" sofort wirksam
+      - ./caddy:/etc/caddy:ro
       - ${APP_ROOT}/caddy/certs:/certs:ro
       - ${APP_ROOT}/caddy/data:/data
       - ${APP_ROOT}/caddy/config:/config
     depends_on:
       - audiobookshelf
       - pinchflat
+    logging: *logging
     restart: unless-stopped
 
   pinchflat:
@@ -28,12 +38,13 @@ services:
       - BASIC_AUTH_USERNAME=${PINCHFLAT_USER}
       - BASIC_AUTH_PASSWORD=${PINCHFLAT_PASSWORD}
       - YT_DLP_WORKER_CONCURRENCY=1
-    # kein ports: - nur über Caddy erreichbar
-    expose:
-      - "8945"
+    # direkter Zugriff zusätzlich zu Caddy: http://<vm-ip>:8945 (Basic Auth aus .env)
+    ports:
+      - "${PINCHFLAT_PORT:-8945}:8945"
     volumes:
       - ${APP_ROOT}/pinchflat/config:/config
       - ${LIBRARY_ROOT}/youtube:/downloads
+    logging: *logging
     restart: unless-stopped
 
   audiobookshelf:
@@ -42,11 +53,12 @@ services:
     user: "${PUID}:${PGID}"
     environment:
       - TZ=${TZ}
-    # kein ports: - nur über Caddy erreichbar
-    expose:
-      - "80"
+    # direkter Zugriff zusätzlich zu Caddy: http://<vm-ip>:13378
+    ports:
+      - "${ABS_PORT:-13378}:80"
     volumes:
       - ${APP_ROOT}/abs/config:/config
       - ${APP_ROOT}/abs/metadata:/metadata
       - ${LIBRARY_ROOT}/youtube:/audiobooks/youtube
+    logging: *logging
     restart: unless-stopped
