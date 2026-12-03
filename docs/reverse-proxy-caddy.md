@@ -8,12 +8,13 @@ Stand: 2026-11-29. Teil des Stacks (`compose/docker-compose.yml`, Service `caddy
 ```
 Client ──443──► caddy ──► audiobookshelf:80   (<ABS_HOST>.<DOMAIN>, für alle)
                      └──► pinchflat:8945      (<PINCHFLAT_HOST>.<DOMAIN>, nur ADMIN_NETS, sonst 403)
-Client ──13378─────────► audiobookshelf:80   (direkt, HTTP, ohne Proxy)
-Client ──8945──────────► pinchflat:8945      (direkt, HTTP, Basic Auth)
+(optional, nur zur Fehlersuche: direkte Ports 13378/8945 per compose/direct-ports.yml)
 ```
 
 - Hostnamen per `compose/.env`: `ABS_HOST` (Standard `abs`), `PINCHFLAT_HOST` (Standard `pinchflat`). Das Caddyfile nicht editieren.
-- Zusätzlich direkte Ports für ABS (13378) und Pinchflat (8945), z. B. um den Proxy auszuschließen. Wer sie nicht will, entfernt `ports:` bei den beiden Diensten.
+- Standardmäßig veröffentlicht nur Caddy Ports. Direkte Ports für ABS (13378) und Pinchflat (8945) lassen sich zur Fehlersuche zuschalten:
+  `cp compose/direct-ports.yml compose/docker-compose.override.yml && sudo ./scripts/bootstrap.sh`.
+  Abschalten: Override-Datei löschen, `bootstrap.sh` erneut ausführen.
 - Nur HTTP/1.1 und HTTP/2. HTTP/3 ist abgeschaltet, weil Port 443/udp nicht veröffentlicht ist.
 - Zugriffslog für ABS ist an: `docker logs -f caddy`. Die Docker-Logs sind auf 3 × 10 MB je Container begrenzt.
 - `compose/caddy/` ist als Ordner eingebunden. Änderungen am Caddyfile werden mit `docker exec caddy caddy reload --config /etc/caddy/Caddyfile` wirksam.
@@ -93,7 +94,7 @@ Danach in der ABS-App `https://abs.<DOMAIN>` eintragen und ein Cover sowie die W
 
 ## Alternative: externer Reverse Proxy (Zoraxy)
 
-Soll stattdessen ein vorhandener Proxy wie Zoraxy vorne stehen (siehe [reverse-proxy-zoraxy.md](reverse-proxy-zoraxy.md)), entfernst du den Service `caddy` aus der Compose-Datei und gibst bei ABS (`13378:80`) und Pinchflat (`8945:8945`) wieder `ports:` frei.
+Soll stattdessen ein vorhandener Proxy wie Zoraxy vorne stehen (siehe [reverse-proxy-zoraxy.md](reverse-proxy-zoraxy.md)), entfernst du den Service `caddy` aus der Compose-Datei und schaltest die direkten Ports über `compose/direct-ports.yml` dauerhaft ein.
 
 ## Quellen
 

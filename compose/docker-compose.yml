@@ -38,9 +38,9 @@ services:
       - BASIC_AUTH_USERNAME=${PINCHFLAT_USER}
       - BASIC_AUTH_PASSWORD=${PINCHFLAT_PASSWORD}
       - YT_DLP_WORKER_CONCURRENCY=1
-    # direkter Zugriff zusätzlich zu Caddy: http://<vm-ip>:8945 (Basic Auth aus .env)
-    ports:
-      - "${PINCHFLAT_PORT:-8945}:8945"
+    # nur über Caddy erreichbar; direkte Ports bei Bedarf: compose/direct-ports.yml
+    expose:
+      - "8945"
     volumes:
       - ${APP_ROOT}/pinchflat/config:/config
       - ${LIBRARY_ROOT}/youtube:/downloads
@@ -53,9 +53,9 @@ services:
     user: "${PUID}:${PGID}"
     environment:
       - TZ=${TZ}
-    # direkter Zugriff zusätzlich zu Caddy: http://<vm-ip>:13378
-    ports:
-      - "${ABS_PORT:-13378}:80"
+    # nur über Caddy erreichbar; direkte Ports bei Bedarf: compose/direct-ports.yml
+    expose:
+      - "80"
     volumes:
       - ${APP_ROOT}/abs/config:/config
       - ${APP_ROOT}/abs/metadata:/metadata
