@@ -104,7 +104,7 @@ sudo /opt/audio-stack/scripts/diagnose.sh [ip-eines-problemgeräts] | tee /tmp/d
 Das Skript ändert nichts und blendet Passwörter aus. Es prüft:
 - Container und Konfiguration (auch, ob der Container eine veraltete Version des Caddyfiles nutzt)
 - das Zertifikat inklusive der Apple-Vorgaben
-- HTTP über Caddy und über die direkten Ports
+- HTTP über Caddy und, falls eingeschaltet, über die direkten Ports
 - die Bibliothek: Codecs, Sonderzeichen, Besitzer
 - Fehler in den Logs
 - optional Ping und MTU zum Problemgerät
@@ -144,7 +144,7 @@ Abhilfe: `qm terminal <vmid>` bzw. in der GUI *Console → xterm.js*, oder `qm s
 
 ## Ersteinrichtung (Kurzfassung, Details in [docs/grundsetup.md](docs/grundsetup.md))
 
-**Pinchflat** `https://<PINCHFLAT_HOST>.<DOMAIN>` (nur aus `ADMIN_NETS`) oder direkt `http://<vm-ip>:8945`, je Benutzer:
+**Pinchflat** `https://<PINCHFLAT_HOST>.<DOMAIN>` (nur aus `ADMIN_NETS`), je Benutzer:
 1. Media Profile „Hörbuch – <Name>“
    - Output path template: `/<benutzer>/{{ title }}/{{ title }} [{{ id }}].{{ ext }}`
    - Preferred Resolution: **Audio Only**
@@ -152,7 +152,7 @@ Abhilfe: `qm terminal <vmid>` bzw. in der GUI *Console → xterm.js*, oder `qm s
 2. Je Playlist eine Source: **nicht gelistete** YouTube-Playlist im Format `https://www.youtube.com/playlist?list=<ID>`
    (nicht `watch?v=…&list=…`), Profil des Benutzers, Download Media an, Cookies: Disabled, keine Retention.
 
-**Audiobookshelf** `https://<ABS_HOST>.<DOMAIN>` oder direkt `http://<vm-ip>:13378` (mindestens Version 2.32.2):
+**Audiobookshelf** `https://<ABS_HOST>.<DOMAIN>` (mindestens Version 2.32.2):
 1. Admin-Konto anlegen.
 2. Je Benutzer eine Library vom Typ Books mit dem Ordner `/audiobooks/youtube/<benutzer>`, dazu `shared` für alle.
 3. Je Benutzer ein eigenes Konto. In den Permissions „Access all libraries“ deaktivieren und die eigene Bibliothek plus `shared` freigeben.
@@ -174,8 +174,10 @@ docker compose --project-directory compose logs -f
   Eigene yt-dlp-Optionen hebeln laut Pinchflat dessen Zusagen zur Medienverwaltung aus, deshalb minimal halten.
 - Caddy erneuert das Wildcard-Zertifikat **nicht** selbst. Rechtzeitig tauschen: Das Ablaufdatum steht in
   `/srv/audio/app/caddy/certs/notafter.txt` und wird bei jedem `bootstrap.sh`-Lauf ausgegeben.
-- Ports: Caddy 80/443. Zusätzlich sind ABS (`ABS_PORT`, 13378) und Pinchflat (`PINCHFLAT_PORT`, 8945) direkt per HTTP erreichbar,
-  z. B. um den Proxy zu umgehen. Wer das nicht will, entfernt die `ports:` bei diesen Diensten.
+- Ports: nur Caddy (80/443). ABS und Pinchflat sind von außen nur über Caddy erreichbar.
+  Zur Fehlersuche lassen sich direkte Ports (13378, 8945) zuschalten:
+  `cp compose/direct-ports.yml compose/docker-compose.override.yml`, dann `bootstrap.sh`.
+  Zum Abschalten die Override-Datei löschen und `bootstrap.sh` erneut ausführen.
 - Hostnamen und Ports stehen in `compose/.env`, nicht im Caddyfile. Ein lokal geändertes Caddyfile blockiert `git pull`.
 - Monitoring ist nicht enthalten (geplant über Home Assistant).
 - Status: Syntax ist geprüft (bash, shellcheck, `docker compose config`, Cloud-Init-YAML), `install-cert.sh` mit Test-Zertifikaten.

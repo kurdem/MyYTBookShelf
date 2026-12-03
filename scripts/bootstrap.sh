@@ -129,7 +129,7 @@ fi
 
 # --- 5. Stack starten ---------------------------------------------------------
 docker compose --project-directory "$COMPOSE_DIR" pull -q
-docker compose --project-directory "$COMPOSE_DIR" up -d
+docker compose --project-directory "$COMPOSE_DIR" up -d --remove-orphans
 # Caddyfile-Änderungen (z. B. nach git pull) übernehmen; Container läuft bereits
 sleep 3
 docker exec caddy caddy reload --config /etc/caddy/Caddyfile --force >/dev/null 2>&1 \
@@ -142,7 +142,11 @@ EOF
 
 log "fertig."
 ip="$(hostname -I | awk '{print $1}')"
-log "  Audiobookshelf:  https://${ABS_HOST:-abs}.$DOMAIN   direkt: http://$ip:${ABS_PORT:-13378}"
-log "  Pinchflat:       https://${PINCHFLAT_HOST:-pinchflat}.$DOMAIN (nur aus ADMIN_NETS)   direkt: http://$ip:${PINCHFLAT_PORT:-8945}"
+log "  Audiobookshelf:  https://${ABS_HOST:-abs}.$DOMAIN"
+log "  Pinchflat:       https://${PINCHFLAT_HOST:-pinchflat}.$DOMAIN (nur aus ADMIN_NETS)"
+if [[ -f "$COMPOSE_DIR/docker-compose.override.yml" ]]; then
+  log "  WARNUNG: docker-compose.override.yml aktiv - direkte Ports offen:"
+  log "           http://$ip:${ABS_PORT:-13378} (ABS), http://$ip:${PINCHFLAT_PORT:-8945} (Pinchflat)"
+fi
 log "                   User: $PINCHFLAT_USER, Passwort in $COMPOSE_DIR/.env"
 log "  Zertifikat:      $(openssl x509 -noout -enddate -in "$cert_dir/fullchain.pem" | cut -d= -f2)"

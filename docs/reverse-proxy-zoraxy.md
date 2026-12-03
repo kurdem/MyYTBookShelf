@@ -3,7 +3,7 @@
 Stand: 2026-11-28. **Status: ungetestet, Prüfung steht aus.**
 
 > **Alternative zum Standard.** Der Stack bringt Caddy als Reverse Proxy mit ([reverse-proxy-caddy.md](reverse-proxy-caddy.md)).
-> Für Zoraxy entfernst du den Service `caddy` aus `compose/docker-compose.yml` und gibst bei ABS (`13378:80`) und Pinchflat (`8945:8945`) wieder `ports:` frei. Bezieht sich auf Zoraxy v3, die Bezeichnungen in der Oberfläche können je nach Version leicht abweichen.
+> Für Zoraxy entfernst du den Service `caddy` aus `compose/docker-compose.yml` und schaltest die direkten Ports über `compose/direct-ports.yml` dauerhaft ein (als `compose/docker-compose.override.yml`). Bezieht sich auf Zoraxy v3, die Bezeichnungen in der Oberfläche können je nach Version leicht abweichen.
 
 ## Voraussetzungen
 
